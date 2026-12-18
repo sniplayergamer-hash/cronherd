@@ -1,0 +1,88 @@
+name: 'cronherd — Cron Fleet & DST Auditor'
+description: 'Audit cron schedules across repos for thundering-herd bursts, DST traps, and stagger fixes.'
+author: 'sniplayergamer-hash'
+
+branding:
+  icon: 'clock'
+  color: 'orange'
+
+inputs:
+  path:
+    description: 'File or directory path to scan for cron schedules.'
+    required: false
+    default: '.'
+  days:
+    description: 'Fleet collision simulation window in days (1-366).'
+    required: false
+    default: '7'
+  dst-days:
+    description: 'DST transition lookahead window in days (1-732).'
+    required: false
+    default: '366'
+  max-concurrent:
+    description: 'Simultaneous firing threshold for CH007 burst findings.'
+    required: false
+    default: '3'
+  require-tz:
+    description: 'Flag jobs without an explicit timezone (true/false).'
+    required: false
+    default: 'false'
+  format:
+    description: 'Output format: text, json, or sarif.'
+    required: false
+    default: 'text'
+  fail-on:
+    description: 'Exit non-zero threshold: error, warning, or none.'
+    required: false
+    default: 'error'
+  sarif-file:
+    description: 'Optional output file path to write SARIF 2.1.0 results.'
+    required: false
+    default: ''
+
+runs:
+  using: 'composite'
+  steps:
+    - name: Run cronherd audit
+      shell: bash
+      env:
+        CRONHERD_ACTION_PATH: ${{ github.action_path }}
+        INPUT_PATH: ${{ inputs.path }}
+        INPUT_DAYS: ${{ inputs.days }}
+        INPUT_DST_DAYS: ${{ inputs.dst-days }}
+        INPUT_MAX_CONCURRENT: ${{ inputs.max-concurrent }}
+        INPUT_REQUIRE_TZ: ${{ inputs.require-tz }}
+        INPUT_FORMAT: ${{ inputs.format }}
+        INPUT_FAIL_ON: ${{ inputs.fail-on }}
+        INPUT_SARIF_FILE: ${{ inputs.sarif-file }}
+      run: |
+        set -euo pipefail
+        export PYTHONPATH="${CRONHERD_ACTION_PATH}/src${PYTHONPATH:+:${PYTHONPATH}}"
+        args=(
+          check
+          --days "${INPUT_DAYS}"
+          --dst-days "${INPUT_DST_DAYS}"
+          --max-concurrent "${INPUT_MAX_CONCURRENT}"
+          --format "${INPUT_FORMAT}"
+          --fail-on "${INPUT_FAIL_ON}"
+        )
+        if [ "${INPUT_REQUIRE_TZ}" = "true" ]; then
+          args+=(--require-tz)
+        fi
+        args+=(-- "${INPUT_PATH}")
+        if [ -n "${INPUT_SARIF_FILE}" ]; then
+          sarif_args=(
+            check
+            --days "${INPUT_DAYS}"
+            --dst-days "${INPUT_DST_DAYS}"
+            --max-concurrent "${INPUT_MAX_CONCURRENT}"
+            --format sarif
+            --fail-on none
+          )
+          if [ "${INPUT_REQUIRE_TZ}" = "true" ]; then
+            sarif_args+=(--require-tz)
+          fi
+          sarif_args+=(-- "${INPUT_PATH}")
+          python3 -m cronherd "${sarif_args[@]}" > "${INPUT_SARIF_FILE}"
+        fi
+        python3 -m cronherd "${args[@]}"

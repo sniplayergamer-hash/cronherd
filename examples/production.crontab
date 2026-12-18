@@ -1,0 +1,20 @@
+# Example production crontab with common scheduling hazards
+CRON_TZ=America/New_York
+
+# cronherd: name=pg-nightly-backup duration=20m group=postgres
+0 2 * * * /usr/local/bin/pg-backup.sh
+
+# cronherd: name=pg-vacuum duration=15m group=postgres
+0 2 * * * /usr/local/bin/pg-vacuum.sh
+
+# cronherd: name=metrics-collector
+*/15 * * * * /usr/local/bin/collect-metrics.sh
+
+# cronherd: name=cache-warmer
+*/15 * * * * /usr/local/bin/warm-cache.sh
+
+# cronherd: name=friday-13-audit
+0 9 13 * 5 /usr/local/bin/audit-report.sh
+
+# cronherd: name=uneven-cleanup
+*/45 * * * * /usr/local/bin/cleanup-tmp.sh

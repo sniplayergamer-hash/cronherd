@@ -1,0 +1,25 @@
+{
+  "timezone": "UTC",
+  "jobs": [
+    {
+      "name": "warehouse-etl",
+      "schedule": "0 0 * * *",
+      "timezone": "UTC",
+      "duration_minutes": 30,
+      "group": "analytics-db"
+    },
+    {
+      "name": "search-reindex",
+      "schedule": "0 0 * * *",
+      "timezone": "UTC",
+      "duration_minutes": 20,
+      "group": "analytics-db"
+    },
+    {
+      "name": "eu-morning-digest",
+      "schedule": "30 2 * * *",
+      "timezone": "Europe/Berlin",
+      "duration_minutes": 5
+    }
+  ]
+}

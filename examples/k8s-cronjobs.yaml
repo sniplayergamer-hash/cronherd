@@ -1,0 +1,34 @@
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: invoice-rollup
+  namespace: billing
+spec:
+  schedule: "*/15 * * * *"
+  timeZone: "Europe/Berlin"
+  concurrencyPolicy: Forbid
+  jobTemplate:
+    spec:
+      template:
+        spec:
+          restartPolicy: OnFailure
+          containers:
+            - name: rollup
+              image: example/billing:1.0
+---
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: session-gc
+  namespace: auth
+spec:
+  schedule: "*/5 * * * *"
+  concurrencyPolicy: Allow
+  jobTemplate:
+    spec:
+      template:
+        spec:
+          restartPolicy: OnFailure
+          containers:
+            - name: gc
+              image: example/auth:1.0

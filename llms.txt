@@ -1,0 +1,55 @@
+# cronherd
+
+> Zero-dependency offline cron fleet simulator, DST hazard auditor, and thundering-herd stagger optimizer for Python 3.10+.
+
+`cronherd` discovers scheduled jobs across `crontab`, GitHub Actions workflows (`.github/workflows/*.yml`), Kubernetes `CronJob` manifests, `vercel.json`, Cloudflare `wrangler.toml`/`wrangler.jsonc`, and `cronherd.json`. It simulates the entire fleet on a unified UTC timeline using Python's stdlib `zoneinfo`, detects 14 deterministic scheduling hazards (`CH001`–`CH014`), and computes cadence-preserving minute phase shifts to eliminate simultaneous bursts.
+
+## Install
+
+```bash
+pip install git+https://github.com/sniplayergamer-hash/cronherd.git
+```
+
+## Core CLI Commands
+
+- `cronherd check [paths...] [--days 7] [--dst-days 366] [--max-concurrent 3] [--require-tz] [--format text|json|sarif] [--fail-on error|warning|none]`
+- `cronherd sim [paths...] [--days 7] [--burst-threshold 2] [--top 15] [--format text|json]`
+- `cronherd stagger [paths...] [--days 7] [--max-concurrent 1] [--explicit-list] [--format text|json]`
+- `cronherd explain "<cron>" [--tz UTC] [--next 5] [--format text|json]`
+- `cronherd version`
+
+## Audit Rules
+
+- `CH001`: Invalid 5-field cron syntax or unsupported `@reboot` macro
+- `CH002`: Day-of-month + day-of-week POSIX OR-semantics trap
+- `CH003`: Uneven step divisor (`*/45`, `*/7`)
+- `CH004`: Impossible calendar date (`Feb 30`), leap-day-only (`Feb 29`), or skipped shorter months (`day 31`)
+- `CH005`: DST spring-forward non-existent wall time (skipped run)
+- `CH006`: DST fall-back ambiguous wall time (duplicate execution / drift risk)
+- `CH007`: Fleet-wide thundering-herd burst (simultaneous UTC starts >= threshold)
+- `CH008`: Self-overlap (`duration >= min_interval`) or K8s `concurrencyPolicy: Allow` on <=5m cadence
+- `CH009`: Cross-job duration overlap on a shared `group` tag
+- `CH010`: GitHub Actions `:00` UTC top-of-hour queue congestion
+- `CH011`: GitHub Actions sub-5-minute schedule
+- `CH012`: Unpinned / implicit timezone
+- `CH013`: Duplicate identical schedule + timezone across multiple jobs
+- `CH014`: Invalid IANA timezone identifier
+
+## Repository Map
+
+- [README.md](https://github.com/sniplayergamer-hash/cronherd/blob/main/README.md): Full documentation, verified examples, rule catalog, and competitor comparison.
+- [action.yml](https://github.com/sniplayergamer-hash/cronherd/blob/main/action.yml): Composite GitHub Action with SARIF 2.1.0 output.
+- [src/cronherd/cron.py](https://github.com/sniplayergamer-hash/cronherd/blob/main/src/cronherd/cron.py): Zero-dependency 5-field POSIX/Vixie cron parser and UTC run iterator.
+- [src/cronherd/tz.py](https://github.com/sniplayergamer-hash/cronherd/blob/main/src/cronherd/tz.py): IANA timezone validator and DST spring-gap / fall-fold analyzer.
+- [src/cronherd/discover.py](https://github.com/sniplayergamer-hash/cronherd/blob/main/src/cronherd/discover.py): 6-format static schedule discovery with symlink and size limits.
+- [src/cronherd/simulator.py](https://github.com/sniplayergamer-hash/cronherd/blob/main/src/cronherd/simulator.py): Unified UTC fleet simulator and O(M log M) sweep-line overlap engine.
+- [src/cronherd/rules.py](https://github.com/sniplayergamer-hash/cronherd/blob/main/src/cronherd/rules.py): Deterministic `CH001`–`CH014` audit rule engine.
+- [src/cronherd/stagger.py](https://github.com/sniplayergamer-hash/cronherd/blob/main/src/cronherd/stagger.py): Prime-biased, cadence-preserving minute phase-shift optimizer.
+- [src/cronherd/reporters.py](https://github.com/sniplayergamer-hash/cronherd/blob/main/src/cronherd/reporters.py): Text + ASCII heatmap, JSON, and SARIF 2.1.0 formatters.
+- [src/cronherd/cli.py](https://github.com/sniplayergamer-hash/cronherd/blob/main/src/cronherd/cli.py): CLI entrypoint (`check`, `sim`, `stagger`, `explain`, `version`).
+
+## Scope & Limitations
+
+- Supports 5-field POSIX/Vixie cron expressions and standard macros (`@yearly`, `@annually`, `@monthly`, `@weekly`, `@daily`, `@midnight`, `@hourly`).
+- Does not support 6/7-field Quartz seconds syntax, `@reboot`, systemd timers, or runtime dead-man's-switch monitoring.
+- Read-only static analyzer: never executes shell commands and never edits user files in place.
